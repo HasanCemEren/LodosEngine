@@ -7,5 +7,15 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 add_executable(lodos src/main.cpp)
 
-find_package(glfw3 REQUIRED)
-target_link_libraries(lodos PRIVATE glfw)
+find_package(Vulkan REQUIRED)
+find_package(SDL3 REQUIRED CONFIG)
+
+include(FetchContent)
+FetchContent_Declare(
+    vkbootstrap
+    GIT_REPOSITORY https://github.com/charles-lunarg/vk-bootstrap
+    GIT_TAG v1.4.363
+)
+FetchContent_MakeAvailable(vkbootstrap)
+
+target_link_libraries(lodos PRIVATE SDL3::SDL3 Vulkan::Vulkan vk-bootstrap::vk-bootstrap)
