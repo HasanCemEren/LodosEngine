@@ -13,12 +13,11 @@ int main() {
     SDL_Window* window = SDL_CreateWindow("Lodos", 800, 600, SDL_WINDOW_VULKAN);
     if(window == nullptr) {
         std::cerr << "Window can't be created: " << SDL_GetError() << std::endl;
-        SDL_DestroyWindow(window);
         SDL_Quit();
         return EXIT_FAILURE;
     }
-    std::cout << "Window Created." << std::endl;
-    
+
+    std::cout << "Window Created: " << SDL_GetCurrentVideoDriver() << std::endl;
 
 //INSTANCE CREATION
     vkb::InstanceBuilder instancebuilder;
@@ -30,6 +29,7 @@ int main() {
         .build();
     if(!instanceresult) {
         std::cerr << "Failed to create Vulkan instance: " << instanceresult.error().message() << std::endl;
+        SDL_DestroyWindow(window);
         SDL_Quit();
         return EXIT_FAILURE;
     }
@@ -37,6 +37,17 @@ int main() {
     VkInstance vulkaninstance = bootstrapinstance.instance;
     std::cout << "Vulkan instance created." << std::endl;
 
+//SURFACE CREATION
+    VkSurfaceKHR windowsurface = VK_NULL_HANDLE;
+    if(!SDL_Vulkan_CreateSurface(window, vulkaninstance, nullptr, &windowsurface)) {
+        std::cerr << "Failed to create surface: " << SDL_GetError() << std::endl;
+        vkb::destroy_instance(bootstrapinstance);
+        SDL_DestroyWindow(window);
+        SDL_Quit();
+        return EXIT_FAILURE;
+    }
+    std::cout << "Surface created." << std::endl;
+    
 //MAIN LOOP
     bool running = true;
     while(running) {
@@ -50,6 +61,7 @@ int main() {
     }
 
 //CLEAN-UP
+    SDL_Vulkan_DestroySurface(vulkaninstance, windowsurface, nullptr);
     //instance
     vkb::destroy_instance(bootstrapinstance);
     //SDL_window
