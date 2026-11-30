@@ -33,6 +33,7 @@ int main() {
     SDL_Window* window = SDL_CreateWindow("Lodos", 800, 600, SDL_WINDOW_VULKAN);
     if(window == nullptr) {
         std::cerr << "Window can't be created: " << SDL_GetError() << std::endl;
+        deletionqueue.flush();
         return EXIT_FAILURE;
     }
     std::cout << "Window Created: " << SDL_GetCurrentVideoDriver() << std::endl;
@@ -66,7 +67,22 @@ int main() {
     std::cout << "Surface created." << std::endl;
     deletionqueue.push([=]() { SDL_Vulkan_DestroySurface(vulkaninstance, windowsurface, nullptr); });
 
-//MAIN LOOP
+//DEVICE SELECTION
+    vkb::PhysicalDeviceSelector physicaldeviceselector(bootstrapinstance);
+    auto physicaldeviceselectorresult = physicaldeviceselector
+    .set_minimum_version(1, 4)
+    .set_surface(windowsurface)
+    .select();
+    if(!physicaldeviceselectorresult) {
+        std::cerr << "Failed to select Physical device: " << physicaldeviceselectorresult.error().message() << std::endl;
+        deletionqueue.flush();
+        return EXIT_FAILURE;
+    }
+    vkb::PhysicalDevice bootstrapphysicaldevice = physicaldeviceselectorresult.value();
+    VkPhysicalDevice vulkanphysicaldevice = bootstrapphysicaldevice.physical_device;
+    std::cout << "Selected physical device name: " << bootstrapphysicaldevice.name << std::endl;
+
+    //MAIN LOOP
     bool running = true;
     while(running) {
         SDL_Event event;
