@@ -67,11 +67,21 @@ int main() {
     std::cout << "Surface created." << std::endl;
     deletionqueue.push([=]() { SDL_Vulkan_DestroySurface(vulkaninstance, windowsurface, nullptr); });
 
-//DEVICE SELECTION
+//PHYSICAL DEVICE FEATURE SELECTION
+    VkPhysicalDeviceVulkan12Features features12{ .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES };
+    features12.bufferDeviceAddress = VK_TRUE;
+    features12.descriptorIndexing = VK_TRUE;
+    VkPhysicalDeviceVulkan13Features features13{ .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES };
+    features13.dynamicRendering = VK_TRUE;
+    features13.synchronization2 = VK_TRUE;
+    
+//PHYSICAL DEVICE SELECTION
     vkb::PhysicalDeviceSelector physicaldeviceselector(bootstrapinstance);
     auto physicaldeviceselectorresult = physicaldeviceselector
     .set_minimum_version(1, 4)
     .set_surface(windowsurface)
+    .set_required_features_12(features12)
+    .set_required_features_13(features13)
     .select();
     if(!physicaldeviceselectorresult) {
         std::cerr << "Failed to select Physical device: " << physicaldeviceselectorresult.error().message() << std::endl;
@@ -81,8 +91,22 @@ int main() {
     vkb::PhysicalDevice bootstrapphysicaldevice = physicaldeviceselectorresult.value();
     VkPhysicalDevice vulkanphysicaldevice = bootstrapphysicaldevice.physical_device;
     std::cout << "Selected physical device name: " << bootstrapphysicaldevice.name << std::endl;
+    
+//LOGICAL DEVICE CREATION
+    vkb::DeviceBuilder devicebuilder(bootstrapphysicaldevice);
+    auto logicaldeviceresult = devicebuilder
+    .build();
+    if(!logicaldeviceresult) {
+        std::cerr << "Failed to create Logical device: " << logicaldeviceresult.error().message() << std::endl;
+        deletionqueue.flush();
+        return EXIT_FAILURE;
+    }
+    vkb::Device bootstraplogicaldevice = logicaldeviceresult.value();
+    VkDevice vulkandevice = bootstraplogicaldevice.device;
+    std::cout << "logical device created. " << std::endl;
+    deletionqueue.push([=]() { vkb::destroy_device(bootstraplogicaldevice); });
 
-    //MAIN LOOP
+//MAIN LOOP
     bool running = true;
     while(running) {
         SDL_Event event;
