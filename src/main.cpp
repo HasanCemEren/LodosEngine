@@ -8,6 +8,9 @@
 #include <ranges>
 #include <cstdint>
 
+const uint32_t SCREEN_WIDTH = 800;
+const uint32_t SCREEN_HEIGHT = 600;
+
 struct DeletionQueue {
     std::deque<std::function<void()>> deleters;
     void push(std::function<void()> function) {
@@ -31,7 +34,7 @@ int main() {
         return EXIT_FAILURE;
     }
     deletionqueue.push([=]() { SDL_Quit(); });
-    SDL_Window* window = SDL_CreateWindow("Lodos", 800, 600, SDL_WINDOW_VULKAN);
+    SDL_Window* window = SDL_CreateWindow("Lodos", SCREEN_WIDTH, SCREEN_HEIGHT, SDL_WINDOW_VULKAN);
     if(window == nullptr) {
         std::cerr << "Window can't be created: " << SDL_GetError() << std::endl;
         deletionqueue.flush();
@@ -123,6 +126,24 @@ int main() {
     }
     uint32_t graphicsqueuefamilyindex = graphicsqueuefamilyindexresult.value();
     std::cout << "Graphics queue obtained: " << graphicsqueuefamilyindex << std::endl;
+
+//SWAPCHAIN
+    vkb::SwapchainBuilder swapchainbuilder(bootstraplogicaldevice);
+    VkSurfaceFormatKHR surfaceformat{ .format = VK_FORMAT_B8G8R8A8_UNORM, .colorSpace = VK_COLORSPACE_SRGB_NONLINEAR_KHR };
+    auto swapchainresult = swapchainbuilder
+    .set_desired_format(surfaceformat)
+    .set_desired_present_mode(VK_PRESENT_MODE_FIFO_KHR)
+    .set_desired_extent(SCREEN_WIDTH, SCREEN_HEIGHT)
+    .build();
+    if(!swapchainresult) {
+        std::cerr << "Failed to create swapchain: " << swapchainresult.error().message() << std::endl;
+        deletionqueue.flush();
+        return EXIT_FAILURE;
+    }
+    vkb::Swapchain bootstrapswapchain = swapchainresult.value();
+    VkSwapchainKHR vulkanswapchain = bootstrapswapchain.swapchain;
+    std::cout << "Swapchain created: " << bootstrapswapchain.image_count << " images, " << bootstrapswapchain.extent.width << "x" << bootstrapswapchain.extent.height << std::endl;
+    deletionqueue.push([=]() { vkb::destroy_swapchain(bootstrapswapchain); });
 
 //MAIN LOOP
     bool running = true;
