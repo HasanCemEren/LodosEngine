@@ -6,6 +6,7 @@
 #include <deque>
 #include <functional>
 #include <ranges>
+#include <cstdint>
 
 struct DeletionQueue {
     std::deque<std::function<void()>> deleters;
@@ -105,6 +106,23 @@ int main() {
     VkDevice vulkandevice = bootstraplogicaldevice.device;
     std::cout << "logical device created. " << std::endl;
     deletionqueue.push([=]() { vkb::destroy_device(bootstraplogicaldevice); });
+
+//QUEUE
+    auto graphicsqueueresult = bootstraplogicaldevice.get_queue(vkb::QueueType::graphics);    
+    if(!graphicsqueueresult) {
+        std::cerr << "Failed to get graphics queue: " << graphicsqueueresult.error().message() << std::endl;
+        deletionqueue.flush();
+        return EXIT_FAILURE;
+    }
+    VkQueue vulkangraphicsqueue = graphicsqueueresult.value();
+    auto graphicsqueuefamilyindexresult = bootstraplogicaldevice.get_queue_index(vkb::QueueType::graphics);
+    if(!graphicsqueuefamilyindexresult) {
+        std::cerr << "Failed to get graphics queue family index: " << graphicsqueuefamilyindexresult.error().message() << std::endl;
+        deletionqueue.flush();
+        return EXIT_FAILURE;
+    }
+    uint32_t graphicsqueuefamilyindex = graphicsqueuefamilyindexresult.value();
+    std::cout << "Graphics queue obtained: " << graphicsqueuefamilyindex << std::endl;
 
 //MAIN LOOP
     bool running = true;
