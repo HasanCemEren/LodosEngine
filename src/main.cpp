@@ -7,6 +7,7 @@
 #include <functional>
 #include <ranges>
 #include <cstdint>
+#include <vector>
 
 const uint32_t SCREEN_WIDTH = 800;
 const uint32_t SCREEN_HEIGHT = 600;
@@ -144,6 +145,20 @@ int main() {
     VkSwapchainKHR vulkanswapchain = bootstrapswapchain.swapchain;
     std::cout << "Swapchain created: " << bootstrapswapchain.image_count << " images, " << bootstrapswapchain.extent.width << "x" << bootstrapswapchain.extent.height << std::endl;
     deletionqueue.push([=]() { vkb::destroy_swapchain(bootstrapswapchain); });
+
+//IMAGE VIEW
+    auto imagesresult = bootstrapswapchain.get_images();
+    auto imageviewsresult = bootstrapswapchain.get_image_views();
+    if(!imagesresult || !imageviewsresult) {
+        const auto& error = !imagesresult ? imagesresult.error() : imageviewsresult.error();
+        std::cerr << "Failed to get swapchain images/imageviews: " << error.message() << std::endl;
+        deletionqueue.flush();
+        return EXIT_FAILURE;
+    }
+    std::vector<VkImage> swapchainimages = imagesresult.value();
+    std::vector<VkImageView> swapchainimageviews = imageviewsresult.value();
+    deletionqueue.push([=]() mutable { bootstrapswapchain.destroy_image_views(swapchainimageviews); });
+    std::cout << "Swapchain images: " << swapchainimages.size() << ", image views: " << swapchainimageviews.size() << std::endl;
 
 //MAIN LOOP
     bool running = true;
