@@ -189,6 +189,46 @@ int main() {
     }
     std::cout << "Command pool & command buffer created." << std::endl;
 
+//SYNC STRUCTS
+    //-> FENCE
+    VkFence vulkanfence = VK_NULL_HANDLE;
+    VkFenceCreateInfo fenceinfo{};
+    fenceinfo.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
+    fenceinfo.flags = VK_FENCE_CREATE_SIGNALED_BIT;
+    auto fenceresult = vkCreateFence(vulkandevice, &fenceinfo, nullptr, &vulkanfence);
+    if(fenceresult != VK_SUCCESS) {
+        std::cerr << "Failed to create fence: " << fenceresult << std::endl;
+        deletionqueue.flush();
+        return EXIT_FAILURE;
+    }
+    deletionqueue.push([=]() { vkDestroyFence(vulkandevice, vulkanfence, nullptr); });
+    //-> SEMAPHORE
+    //-->RENDER FINISHED SEMAPHORE
+    std::vector<VkSemaphore> renderfinishedsemaphores = {};
+    renderfinishedsemaphores.resize(bootstrapswapchain.image_count);
+    VkSemaphoreCreateInfo semaphoreinfo{};
+    semaphoreinfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
+    VkResult renderfinishedsemaphoreresult = VK_ERROR_UNKNOWN;
+    for(VkSemaphore& semaphore : renderfinishedsemaphores) {
+        renderfinishedsemaphoreresult = vkCreateSemaphore(vulkandevice, &semaphoreinfo, nullptr, &semaphore);
+        if(renderfinishedsemaphoreresult != VK_SUCCESS) {
+            std::cerr << "Failed to create render finished semaphores: " << renderfinishedsemaphoreresult << std::endl;
+            deletionqueue.flush();
+            return EXIT_FAILURE;
+        }
+        deletionqueue.push([vulkandevice, semaphore]() { vkDestroySemaphore(vulkandevice, semaphore, nullptr); });
+    }
+    //-->IMAGE AVAILABLE SEMAPHORE
+    VkSemaphore imageavailablesemaphore = VK_NULL_HANDLE;
+    auto imageavailablesemaphoreresult = vkCreateSemaphore(vulkandevice, &semaphoreinfo, nullptr, &imageavailablesemaphore);
+    if(imageavailablesemaphoreresult != VK_SUCCESS) {
+        std::cerr << "Failed to create image available semaphore: " << imageavailablesemaphoreresult << std::endl;
+        deletionqueue.flush();
+        return EXIT_FAILURE;
+    }
+    deletionqueue.push([vulkandevice, imageavailablesemaphore]() { vkDestroySemaphore(vulkandevice, imageavailablesemaphore, nullptr); });
+    std::cout << "Sync objects created." << std::endl;
+
 //MAIN LOOP
     bool running = true;
     while(running) {
