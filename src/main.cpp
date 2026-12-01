@@ -160,6 +160,35 @@ int main() {
     deletionqueue.push([=]() mutable { bootstrapswapchain.destroy_image_views(swapchainimageviews); });
     std::cout << "Swapchain images: " << swapchainimages.size() << ", image views: " << swapchainimageviews.size() << std::endl;
 
+//COMMAND POOL / BUFFER
+    //-> POOL
+    VkCommandPool vulkancommandpool = VK_NULL_HANDLE;
+    VkCommandPoolCreateInfo commandpoolinfo{};
+    commandpoolinfo.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
+    commandpoolinfo.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
+    commandpoolinfo.queueFamilyIndex = graphicsqueuefamilyindex;
+    auto commandpoolresult = vkCreateCommandPool(vulkandevice, &commandpoolinfo, nullptr, &vulkancommandpool);
+    if(commandpoolresult != VK_SUCCESS) {
+        std::cerr << "Failed to create command pool: " << commandpoolresult << std::endl;
+        deletionqueue.flush();
+        return EXIT_FAILURE;
+    }
+    deletionqueue.push([=]() { vkDestroyCommandPool(vulkandevice, vulkancommandpool, nullptr); });
+    //-> BUFFER
+    VkCommandBuffer vulkancommandbuffer = VK_NULL_HANDLE;
+    VkCommandBufferAllocateInfo commandbufferinfo{};
+    commandbufferinfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
+    commandbufferinfo.commandPool = vulkancommandpool;
+    commandbufferinfo.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+    commandbufferinfo.commandBufferCount = 1;
+    auto commandbufferresult = vkAllocateCommandBuffers(vulkandevice, &commandbufferinfo, &vulkancommandbuffer);
+    if(commandbufferresult != VK_SUCCESS) {
+        std::cerr << "Failed to create command buffer: " << commandbufferresult << std::endl;
+        deletionqueue.flush();
+        return EXIT_FAILURE;
+    }
+    std::cout << "Command pool & command buffer created." << std::endl;
+
 //MAIN LOOP
     bool running = true;
     while(running) {
