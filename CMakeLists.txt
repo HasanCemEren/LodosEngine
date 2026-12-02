@@ -3,12 +3,14 @@ project(lodos LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-file(GLOB_RECURSE lodossources CONFIGURE_DEPENDS src/*.cpp)
-add_executable(lodos ${lodossources})
-target_include_directories(lodos PRIVATE src)
+if(NOT CMAKE_BUILD_TYPE)
+    set(CMAKE_BUILD_TYPE Debug)
+endif()
 
+# Dependencies
 find_package(Vulkan REQUIRED)
 find_package(SDL3 REQUIRED CONFIG)
 
@@ -20,4 +22,9 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(vkbootstrap)
 
+# Engine target
+file(GLOB_RECURSE lodossources CONFIGURE_DEPENDS src/*.cpp)
+add_executable(lodos ${lodossources})
+target_include_directories(lodos PRIVATE src)
+target_compile_options(lodos PRIVATE -Wall -Wextra)
 target_link_libraries(lodos PRIVATE SDL3::SDL3 Vulkan::Vulkan vk-bootstrap::vk-bootstrap)

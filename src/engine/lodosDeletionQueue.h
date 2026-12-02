@@ -2,6 +2,7 @@
 #include <functional>
 #include <vector>
 #include <deque>
+#include <ranges>
 
 struct DeletionQueue {
     std::deque<std::function<void()>> deleters;
