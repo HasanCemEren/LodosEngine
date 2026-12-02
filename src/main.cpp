@@ -26,6 +26,30 @@ struct DeletionQueue {
     }
 };
 
+void transitionImage(VkCommandBuffer commandbuffer, VkImage image, VkImageLayout oldimagelayout, VkImageLayout newimagelayout, VkPipelineStageFlags2 sourcestage, VkAccessFlags2 sourceaccess, VkPipelineStageFlags2 destinationstage, VkAccessFlags2 destinationaccess) {
+    VkImageMemoryBarrier2 imagememorybarrier = {};
+        imagememorybarrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2;
+        imagememorybarrier.srcStageMask = sourcestage;
+        imagememorybarrier.srcAccessMask = sourceaccess;
+        imagememorybarrier.dstAccessMask = destinationaccess;
+        imagememorybarrier.dstStageMask = destinationstage;
+        imagememorybarrier.oldLayout = oldimagelayout; 
+        imagememorybarrier.newLayout = newimagelayout;
+        imagememorybarrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        imagememorybarrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        imagememorybarrier.image = image;
+        imagememorybarrier.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+        imagememorybarrier.subresourceRange.baseMipLevel = 0;
+        imagememorybarrier.subresourceRange.levelCount = 1;
+        imagememorybarrier.subresourceRange.baseArrayLayer = 0;
+        imagememorybarrier.subresourceRange.layerCount = 1;
+    VkDependencyInfo dependencyinfo = {};
+        dependencyinfo.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO;
+        dependencyinfo.imageMemoryBarrierCount = 1;
+        dependencyinfo.pImageMemoryBarriers = &imagememorybarrier;
+    vkCmdPipelineBarrier2(commandbuffer, &dependencyinfo);
+}
+
 int main() {
     DeletionQueue deletionqueue;
 //SDL WINDOW
@@ -257,28 +281,7 @@ int main() {
             commandbufferbegininfo.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
         vkBeginCommandBuffer(vulkancommandbuffer, &commandbufferbegininfo);
         //-->BARRIER-1
-        VkImageMemoryBarrier2 imagememorybarrier = {};
-            imagememorybarrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2;
-            imagememorybarrier.srcStageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
-            imagememorybarrier.srcAccessMask = 0;
-            imagememorybarrier.dstAccessMask = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
-            imagememorybarrier.dstStageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
-            imagememorybarrier.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED; 
-            imagememorybarrier.newLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-            imagememorybarrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-            imagememorybarrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-            imagememorybarrier.image = swapchainimages[imageindex];
-            imagememorybarrier.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-            imagememorybarrier.subresourceRange.baseMipLevel = 0;
-            imagememorybarrier.subresourceRange.levelCount = 1;
-            imagememorybarrier.subresourceRange.baseArrayLayer = 0;
-            imagememorybarrier.subresourceRange.layerCount = 1;
-        VkDependencyInfo dependencyinfo = {};
-            dependencyinfo.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO;
-            dependencyinfo.imageMemoryBarrierCount = 1;
-            dependencyinfo.pImageMemoryBarriers = &imagememorybarrier;
-        vkCmdPipelineBarrier2(vulkancommandbuffer, &dependencyinfo);
-       
+        transitionImage(vulkancommandbuffer, swapchainimages[imageindex], VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, 0, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT);  
         VkRenderingAttachmentInfo renderingattachmentinfo = {}; 
             renderingattachmentinfo.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
             renderingattachmentinfo.imageView = swapchainimageviews[imageindex];
@@ -301,28 +304,7 @@ int main() {
         vkCmdEndRendering(vulkancommandbuffer);
         
         //--> BARRIER-2
-        VkImageMemoryBarrier2 presentimagememorybarrier = {};
-            presentimagememorybarrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2;
-            presentimagememorybarrier.srcStageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
-            presentimagememorybarrier.srcAccessMask = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
-            presentimagememorybarrier.dstAccessMask = VK_ACCESS_2_NONE;
-            presentimagememorybarrier.dstStageMask = VK_PIPELINE_STAGE_2_NONE;
-            presentimagememorybarrier.oldLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL; 
-            presentimagememorybarrier.newLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
-            presentimagememorybarrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-            presentimagememorybarrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-            presentimagememorybarrier.image = swapchainimages[imageindex];
-            presentimagememorybarrier.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-            presentimagememorybarrier.subresourceRange.baseMipLevel = 0;
-            presentimagememorybarrier.subresourceRange.levelCount = 1;
-            presentimagememorybarrier.subresourceRange.baseArrayLayer = 0;
-            presentimagememorybarrier.subresourceRange.layerCount = 1;
-        VkDependencyInfo presentdependencyinfo = {};
-            presentdependencyinfo.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO;
-            presentdependencyinfo.imageMemoryBarrierCount = 1;
-            presentdependencyinfo.pImageMemoryBarriers = &presentimagememorybarrier;
-        vkCmdPipelineBarrier2(vulkancommandbuffer, &presentdependencyinfo);
-        
+        transitionImage(vulkancommandbuffer, swapchainimages[imageindex], VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, VK_PIPELINE_STAGE_2_NONE, VK_ACCESS_2_NONE);  
         auto endcommandbufferresult = vkEndCommandBuffer(vulkancommandbuffer);
         if(endcommandbufferresult != VK_SUCCESS) {
             std::cerr << "Failed to end command buffer: " << endcommandbufferresult << std::endl;
