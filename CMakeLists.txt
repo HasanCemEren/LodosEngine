@@ -5,7 +5,9 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-add_executable(lodos src/main.cpp)
+file(GLOB_RECURSE lodossources CONFIGURE_DEPENDS src/*.cpp)
+add_executable(lodos ${lodossources})
+target_include_directories(lodos PRIVATE src)
 
 find_package(Vulkan REQUIRED)
 find_package(SDL3 REQUIRED CONFIG)
