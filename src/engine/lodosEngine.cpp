@@ -356,6 +356,21 @@ bool LodosEngine::run() {
             renderinginfo.colorAttachmentCount = 1;
             renderinginfo.pColorAttachments = &renderingattachmentinfo;
         vkCmdBeginRendering(currentframe.commandbuffer, &renderinginfo);
+        vkCmdBindPipeline(currentframe.commandbuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, graphicspipeline);
+        VkViewport viewport = {};
+            viewport.x = 0.0f;
+            viewport.y = 0.0f;
+            viewport.width = static_cast<float>(bootstrapswapchain.extent.width);
+            viewport.height = static_cast<float>(bootstrapswapchain.extent.height);
+            viewport.minDepth = 0.0f;
+            viewport.maxDepth = 1.0f;
+        vkCmdSetViewport(currentframe.commandbuffer, 0, 1, &viewport);
+        VkRect2D scissor = {};
+            scissor.offset.x = 0;
+            scissor.offset.y = 0;
+            scissor.extent = bootstrapswapchain.extent;
+        vkCmdSetScissor(currentframe.commandbuffer, 0, 1, &scissor);
+        vkCmdDraw(currentframe.commandbuffer, 3, 1, 0, 0);
         vkCmdEndRendering(currentframe.commandbuffer);
 
         //-->BARRIER-2
