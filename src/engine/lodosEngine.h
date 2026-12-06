@@ -43,4 +43,5 @@ private:
     VkShaderModule vertexshadermodule = VK_NULL_HANDLE;
     VkShaderModule fragmentshadermodule = VK_NULL_HANDLE;
     VkPipelineLayout pipelinelayout = VK_NULL_HANDLE;
+    VkPipeline graphicspipeline = VK_NULL_HANDLE;
 };

@@ -205,8 +205,8 @@ bool LodosEngine::init() {
         deletionqueue.push([this, createdsemaphore]() { vkDestroySemaphore(vulkandevice, createdsemaphore, nullptr); });
     }
     std::cout << "Frame resources created: " << FRAMES_IN_FLIGHT << " frames in flight." << std::endl;
-    //->Load Shaders
-    //-->Vertex Shader
+    //-> Load Shaders
+    //--> Vertex Shader
     std::string shaderdirectory = SHADERDIRECTORY;
     auto vertexshadermoduleresult = loadShaderModule(vulkandevice, shaderdirectory + "/lodosTriangle.vert.spv", vertexshadermodule);
     if(!vertexshadermoduleresult) {
@@ -215,7 +215,7 @@ bool LodosEngine::init() {
         return false;
     }
     deletionqueue.push([this]() { vkDestroyShaderModule(vulkandevice, vertexshadermodule, nullptr); });
-    //-->Fragment Shader
+    //--> Fragment Shader
     auto fragmentshadermoduleresult = loadShaderModule(vulkandevice, shaderdirectory + "/lodosTriangle.frag.spv", fragmentshadermodule);
     if(!fragmentshadermoduleresult) {
         std::cerr << "Failed to load fragment shader module." << std::endl;
@@ -224,7 +224,7 @@ bool LodosEngine::init() {
     }
     deletionqueue.push([this]() { vkDestroyShaderModule(vulkandevice, fragmentshadermodule, nullptr); });
     std::cout << "Shader modules created." << std::endl;
-    //Pipeline Layout
+    //-> Pipeline Layout
     VkPipelineLayoutCreateInfo pipelinelayoutinfo = {};
         pipelinelayoutinfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
     VkResult pipelinelayoutresult = vkCreatePipelineLayout(vulkandevice, &pipelinelayoutinfo, nullptr, &pipelinelayout);
@@ -235,6 +235,79 @@ bool LodosEngine::init() {
     }
     deletionqueue.push([this]() { vkDestroyPipelineLayout(vulkandevice, pipelinelayout, nullptr); });
     std::cout << "Pipeline layout created." << std::endl;
+    //-> PIPELINE
+    //--> 1: Shader stages
+    VkPipelineShaderStageCreateInfo vertexstageinfo = {};
+        vertexstageinfo.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+        vertexstageinfo.stage = VK_SHADER_STAGE_VERTEX_BIT;
+        vertexstageinfo.module = vertexshadermodule;
+        vertexstageinfo.pName = "main";
+    VkPipelineShaderStageCreateInfo fragmentstageinfo = {};
+        fragmentstageinfo.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+        fragmentstageinfo.stage = VK_SHADER_STAGE_FRAGMENT_BIT;
+        fragmentstageinfo.module = fragmentshadermodule;
+        fragmentstageinfo.pName = "main";
+    std::array<VkPipelineShaderStageCreateInfo, 2> shaderstages = { vertexstageinfo, fragmentstageinfo };
+    //--> 2: Vertex input & input assembly
+    VkPipelineVertexInputStateCreateInfo vertexinputinfo = {};
+        vertexinputinfo.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
+    VkPipelineInputAssemblyStateCreateInfo inputassemblyinfo = {};
+        inputassemblyinfo.sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO;
+        inputassemblyinfo.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
+    //--> 3: Viewport & Dynamic status
+    VkPipelineViewportStateCreateInfo viewportinfo = {};
+        viewportinfo.sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO;
+        viewportinfo.viewportCount = 1;
+        viewportinfo.scissorCount = 1;
+    std::array<VkDynamicState, 2> dynamicstates = { VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR };
+    VkPipelineDynamicStateCreateInfo dynamicstateinfo = {};
+        dynamicstateinfo.sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO;
+        dynamicstateinfo.dynamicStateCount = static_cast<uint32_t>(dynamicstates.size());
+        dynamicstateinfo.pDynamicStates = dynamicstates.data();
+    //--> 4: Rasterization & multisample
+    VkPipelineRasterizationStateCreateInfo rasterizationinfo = {};
+        rasterizationinfo.sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO;
+        rasterizationinfo.polygonMode = VK_POLYGON_MODE_FILL;
+        rasterizationinfo.cullMode = VK_CULL_MODE_BACK_BIT;
+        rasterizationinfo.frontFace = VK_FRONT_FACE_CLOCKWISE;
+        rasterizationinfo.lineWidth = 1.0f;
+    VkPipelineMultisampleStateCreateInfo multisampleinfo = {};
+        multisampleinfo.sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO;
+        multisampleinfo.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
+    //--> 5: Color blend
+    VkPipelineColorBlendAttachmentState colorblendattachment = {};
+        colorblendattachment.colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
+        colorblendattachment.blendEnable = VK_FALSE;
+    VkPipelineColorBlendStateCreateInfo colorblendinfo = {};
+        colorblendinfo.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
+        colorblendinfo.attachmentCount = 1;
+        colorblendinfo.pAttachments = &colorblendattachment;
+    //--> 6: PIPELINE CREATION
+    VkPipelineRenderingCreateInfo pipelinerenderinginfo = {};
+        pipelinerenderinginfo.sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO;
+        pipelinerenderinginfo.colorAttachmentCount = 1;
+        pipelinerenderinginfo.pColorAttachmentFormats = &bootstrapswapchain.image_format;
+    VkGraphicsPipelineCreateInfo graphicspipelineinfo = {};
+        graphicspipelineinfo.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
+        graphicspipelineinfo.pNext = &pipelinerenderinginfo;
+        graphicspipelineinfo.stageCount = static_cast<uint32_t>(shaderstages.size());
+        graphicspipelineinfo.pStages = shaderstages.data();
+        graphicspipelineinfo.pVertexInputState = &vertexinputinfo;
+        graphicspipelineinfo.pInputAssemblyState = &inputassemblyinfo;
+        graphicspipelineinfo.pViewportState = &viewportinfo;
+        graphicspipelineinfo.pRasterizationState = &rasterizationinfo;
+        graphicspipelineinfo.pMultisampleState = &multisampleinfo;
+        graphicspipelineinfo.pColorBlendState = &colorblendinfo;
+        graphicspipelineinfo.pDynamicState = &dynamicstateinfo;
+        graphicspipelineinfo.layout = pipelinelayout;
+    auto graphicspipelineresult = vkCreateGraphicsPipelines(vulkandevice, VK_NULL_HANDLE, 1, &graphicspipelineinfo, nullptr, &graphicspipeline);
+    if(graphicspipelineresult != VK_SUCCESS) {
+        std::cerr << "Failed to create graphics pipeline: " << graphicspipelineresult << std::endl;
+        deletionqueue.flush();
+        return false;
+    }
+    deletionqueue.push([this]() { vkDestroyPipeline(vulkandevice, graphicspipeline, nullptr); });
+    std::cout << "Graphics pipeline created." << std::endl;
     return true;
 }
 
