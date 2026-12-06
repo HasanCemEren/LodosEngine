@@ -19,9 +19,9 @@ public:
     void cleanup();
 
 private:
-    static const uint32_t SCREEN_WIDTH = 800;
-    static const uint32_t SCREEN_HEIGHT = 600;
-    static const uint32_t framesinflight = 2;
+    static constexpr uint32_t SCREEN_WIDTH = 800;
+    static constexpr uint32_t SCREEN_HEIGHT = 600;
+    static constexpr uint32_t FRAMES_IN_FLIGHT = 2;
 
     DeletionQueue deletionqueue;
     SDL_Window* window = nullptr;
@@ -37,10 +37,7 @@ private:
     std::vector<VkImage> swapchainimages;
     std::vector<VkImageView> swapchainimageviews;
     VkCommandPool vulkancommandpool = VK_NULL_HANDLE;
-    VkCommandBuffer vulkancommandbuffer = VK_NULL_HANDLE;
-    VkFence vulkanfence = VK_NULL_HANDLE;
     std::vector<VkSemaphore> renderfinishedsemaphores;
-    VkSemaphore imageavailablesemaphore = VK_NULL_HANDLE;
-    std::array<FrameData, framesinflight> frames;
+    std::array<FrameData, FRAMES_IN_FLIGHT> frames;
     uint32_t framenumber = 0;
 };

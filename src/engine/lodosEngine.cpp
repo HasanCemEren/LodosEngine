@@ -137,8 +137,7 @@ bool LodosEngine::init() {
     deletionqueue.push([this]() { bootstrapswapchain.destroy_image_views(swapchainimageviews); });
     std::cout << "Swapchain images: " << swapchainimages.size() << ", image views: " << swapchainimageviews.size() << std::endl;
 
-    //COMMAND POOL / BUFFER
-    //-> POOL
+    //COMMAND POOL
     VkCommandPoolCreateInfo commandpoolinfo{};
         commandpoolinfo.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
         commandpoolinfo.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
@@ -150,37 +149,23 @@ bool LodosEngine::init() {
         return false;
     }
     deletionqueue.push([this]() { vkDestroyCommandPool(vulkandevice, vulkancommandpool, nullptr); });
-    //-> BUFFER
+    std::cout << "Command pool created." << std::endl;
+
+    //PER-FRAME RESOURCES
+    //-> CREATE INFO STRUCTS (reused for every frame)
     VkCommandBufferAllocateInfo commandbufferinfo{};
         commandbufferinfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
         commandbufferinfo.commandPool = vulkancommandpool;
         commandbufferinfo.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
         commandbufferinfo.commandBufferCount = 1;
-    auto commandbufferresult = vkAllocateCommandBuffers(vulkandevice, &commandbufferinfo, &vulkancommandbuffer);
-    if(commandbufferresult != VK_SUCCESS) {
-        std::cerr << "Failed to create command buffer: " << commandbufferresult << std::endl;
-        deletionqueue.flush();
-        return false;
-    }
-    std::cout << "Command pool & command buffer created." << std::endl;
-
-    //SYNC STRUCTS
-    //-> FENCE
     VkFenceCreateInfo fenceinfo{};
         fenceinfo.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
         fenceinfo.flags = VK_FENCE_CREATE_SIGNALED_BIT;
-    auto fenceresult = vkCreateFence(vulkandevice, &fenceinfo, nullptr, &vulkanfence);
-    if(fenceresult != VK_SUCCESS) {
-        std::cerr << "Failed to create fence: " << fenceresult << std::endl;
-        deletionqueue.flush();
-        return false;
-    }
-    deletionqueue.push([this]() { vkDestroyFence(vulkandevice, vulkanfence, nullptr); });
-    //-> SEMAPHORE
-    //-->RENDER FINISHED SEMAPHORE
-    renderfinishedsemaphores.resize(bootstrapswapchain.image_count);
     VkSemaphoreCreateInfo semaphoreinfo{};
         semaphoreinfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
+
+    //-> RENDER FINISHED SEMAPHORES (one per swapchain image)
+    renderfinishedsemaphores.resize(bootstrapswapchain.image_count);
     VkResult renderfinishedsemaphoreresult = VK_ERROR_UNKNOWN;
     for(VkSemaphore& semaphore : renderfinishedsemaphores) {
         renderfinishedsemaphoreresult = vkCreateSemaphore(vulkandevice, &semaphoreinfo, nullptr, &semaphore);
@@ -191,14 +176,8 @@ bool LodosEngine::init() {
         }
         deletionqueue.push([this, semaphore]() { vkDestroySemaphore(vulkandevice, semaphore, nullptr); });
     }
-    //-->IMAGE AVAILABLE SEMAPHORE
-    auto imageavailablesemaphoreresult = vkCreateSemaphore(vulkandevice, &semaphoreinfo, nullptr, &imageavailablesemaphore);
-    if(imageavailablesemaphoreresult != VK_SUCCESS) {
-        std::cerr << "Failed to create image available semaphore: " << imageavailablesemaphoreresult << std::endl;
-        deletionqueue.flush();
-        return false;
-    }
-    deletionqueue.push([this]() { vkDestroySemaphore(vulkandevice, imageavailablesemaphore, nullptr); });
+
+    //-> COMMAND BUFFER, FENCE, IMAGE AVAILABLE SEMAPHORE (one set per frame in flight)
     for(FrameData& frame : frames) {
         auto framecommandbufferresult = vkAllocateCommandBuffers(vulkandevice, &commandbufferinfo, &frame.commandbuffer);
         if(framecommandbufferresult != VK_SUCCESS) {
@@ -223,7 +202,7 @@ bool LodosEngine::init() {
         VkSemaphore createdsemaphore = frame.imageavailablesemaphore;
         deletionqueue.push([this, createdsemaphore]() { vkDestroySemaphore(vulkandevice, createdsemaphore, nullptr); });
     }
-    std::cout << "Sync objects created." << std::endl;
+    std::cout << "Frame resources created: " << FRAMES_IN_FLIGHT << " frames in flight." << std::endl;
     return true;
 }
 
@@ -238,21 +217,21 @@ bool LodosEngine::run() {
                 running = false;
             }
         }
-
-        vkWaitForFences(vulkandevice, 1, &vulkanfence, VK_TRUE, UINT64_MAX);
-        acquireimageresult = vkAcquireNextImageKHR(vulkandevice, vulkanswapchain, UINT64_MAX, imageavailablesemaphore, VK_NULL_HANDLE, &imageindex);
+        FrameData& currentframe = frames[framenumber % FRAMES_IN_FLIGHT];
+        vkWaitForFences(vulkandevice, 1, &currentframe.fence, VK_TRUE, UINT64_MAX);
+        acquireimageresult = vkAcquireNextImageKHR(vulkandevice, vulkanswapchain, UINT64_MAX, currentframe.imageavailablesemaphore, VK_NULL_HANDLE, &imageindex);
         if(acquireimageresult != VK_SUCCESS && acquireimageresult != VK_SUBOPTIMAL_KHR) {
             std::cerr << "Failed to acquire next image: " << acquireimageresult << std::endl;
             return false;
         }
-        vkResetFences(vulkandevice, 1, &vulkanfence);
-        vkResetCommandBuffer(vulkancommandbuffer, 0);
+        vkResetFences(vulkandevice, 1, &currentframe.fence);
+        vkResetCommandBuffer(currentframe.commandbuffer, 0);
         VkCommandBufferBeginInfo commandbufferbegininfo = {};
             commandbufferbegininfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
             commandbufferbegininfo.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
-        vkBeginCommandBuffer(vulkancommandbuffer, &commandbufferbegininfo);
+        vkBeginCommandBuffer(currentframe.commandbuffer, &commandbufferbegininfo);
         //-->BARRIER-1
-        transitionImage(vulkancommandbuffer, swapchainimages[imageindex], VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, 0, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT);
+        transitionImage(currentframe.commandbuffer, swapchainimages[imageindex], VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, 0, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT);
         VkRenderingAttachmentInfo renderingattachmentinfo = {};
             renderingattachmentinfo.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
             renderingattachmentinfo.imageView = swapchainimageviews[imageindex];
@@ -271,12 +250,12 @@ bool LodosEngine::run() {
             renderinginfo.layerCount = 1;
             renderinginfo.colorAttachmentCount = 1;
             renderinginfo.pColorAttachments = &renderingattachmentinfo;
-        vkCmdBeginRendering(vulkancommandbuffer, &renderinginfo);
-        vkCmdEndRendering(vulkancommandbuffer);
+        vkCmdBeginRendering(currentframe.commandbuffer, &renderinginfo);
+        vkCmdEndRendering(currentframe.commandbuffer);
 
         //-->BARRIER-2
-        transitionImage(vulkancommandbuffer, swapchainimages[imageindex], VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, VK_PIPELINE_STAGE_2_NONE, VK_ACCESS_2_NONE);
-        auto endcommandbufferresult = vkEndCommandBuffer(vulkancommandbuffer);
+        transitionImage(currentframe.commandbuffer, swapchainimages[imageindex], VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, VK_PIPELINE_STAGE_2_NONE, VK_ACCESS_2_NONE);
+        auto endcommandbufferresult = vkEndCommandBuffer(currentframe.commandbuffer);
         if(endcommandbufferresult != VK_SUCCESS) {
             std::cerr << "Failed to end command buffer: " << endcommandbufferresult << std::endl;
             return false;
@@ -284,10 +263,10 @@ bool LodosEngine::run() {
         //-->SUBMIT
         VkCommandBufferSubmitInfo commandbuffersubmitinfo = {};
             commandbuffersubmitinfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO;
-            commandbuffersubmitinfo.commandBuffer = vulkancommandbuffer;
+            commandbuffersubmitinfo.commandBuffer = currentframe.commandbuffer;
         VkSemaphoreSubmitInfo waitsemaphoresubmitinfo = {};
             waitsemaphoresubmitinfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO;
-            waitsemaphoresubmitinfo.semaphore = imageavailablesemaphore;
+            waitsemaphoresubmitinfo.semaphore = currentframe.imageavailablesemaphore;
             waitsemaphoresubmitinfo.stageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
         VkSemaphoreSubmitInfo signalsemaphoresubmitinfo = {};
             signalsemaphoresubmitinfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO;
@@ -301,7 +280,7 @@ bool LodosEngine::run() {
             submitinfo.pCommandBufferInfos = &commandbuffersubmitinfo;
             submitinfo.signalSemaphoreInfoCount = 1;
             submitinfo.pSignalSemaphoreInfos = &signalsemaphoresubmitinfo;
-        vkQueueSubmit2(vulkangraphicsqueue, 1, &submitinfo, vulkanfence);
+        vkQueueSubmit2(vulkangraphicsqueue, 1, &submitinfo, currentframe.fence);
 
         //-->PRESENT
         VkPresentInfoKHR presentinfo = {};
@@ -316,6 +295,7 @@ bool LodosEngine::run() {
             std::cerr << "Failed to present queue: " << queuepresentresult << std::endl;
             return false;
         }
+        framenumber++;
     }
     return true;
 }
