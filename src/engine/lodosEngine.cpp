@@ -199,6 +199,30 @@ bool LodosEngine::init() {
         return false;
     }
     deletionqueue.push([this]() { vkDestroySemaphore(vulkandevice, imageavailablesemaphore, nullptr); });
+    for(FrameData& frame : frames) {
+        auto framecommandbufferresult = vkAllocateCommandBuffers(vulkandevice, &commandbufferinfo, &frame.commandbuffer);
+        if(framecommandbufferresult != VK_SUCCESS) {
+            std::cerr << "Failed to allocate frame command buffers: " << framecommandbufferresult << std::endl;
+            deletionqueue.flush();
+            return false;
+        }
+        auto framefenceresult = vkCreateFence(vulkandevice, &fenceinfo, nullptr, &frame.fence);
+        if(framefenceresult != VK_SUCCESS) {
+            std::cerr << "Failed to create frame fences: " << framefenceresult << std::endl;
+            deletionqueue.flush();
+            return false;
+        }
+        VkFence createdfence = frame.fence;
+        deletionqueue.push([this, createdfence]() { vkDestroyFence(vulkandevice, createdfence, nullptr); });
+        auto frameimageavailableresult = vkCreateSemaphore(vulkandevice, &semaphoreinfo, nullptr, &frame.imageavailablesemaphore);
+        if(frameimageavailableresult != VK_SUCCESS) {
+            std::cerr << "Failed to create frame semaphore: " << frameimageavailableresult << std::endl;
+            deletionqueue.flush();
+            return false;
+        }
+        VkSemaphore createdsemaphore = frame.imageavailablesemaphore;
+        deletionqueue.push([this, createdsemaphore]() { vkDestroySemaphore(vulkandevice, createdsemaphore, nullptr); });
+    }
     std::cout << "Sync objects created." << std::endl;
     return true;
 }

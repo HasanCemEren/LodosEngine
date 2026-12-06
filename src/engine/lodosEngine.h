@@ -1,9 +1,16 @@
 #pragma once
 #include <SDL3/SDL.h>
 #include <vector>
-#include "VkBootstrap.h"
 #include <cstdint>
+#include <array>
+#include "VkBootstrap.h"
 #include "engine/lodosDeletionQueue.h"
+
+struct FrameData {
+    VkCommandBuffer commandbuffer = VK_NULL_HANDLE;
+    VkFence fence = VK_NULL_HANDLE;
+    VkSemaphore imageavailablesemaphore = VK_NULL_HANDLE;
+};
 
 class LodosEngine {
 public:
@@ -14,6 +21,7 @@ public:
 private:
     static const uint32_t SCREEN_WIDTH = 800;
     static const uint32_t SCREEN_HEIGHT = 600;
+    static const uint32_t framesinflight = 2;
 
     DeletionQueue deletionqueue;
     SDL_Window* window = nullptr;
@@ -33,4 +41,6 @@ private:
     VkFence vulkanfence = VK_NULL_HANDLE;
     std::vector<VkSemaphore> renderfinishedsemaphores;
     VkSemaphore imageavailablesemaphore = VK_NULL_HANDLE;
+    std::array<FrameData, framesinflight> frames;
+    uint32_t framenumber = 0;
 };
