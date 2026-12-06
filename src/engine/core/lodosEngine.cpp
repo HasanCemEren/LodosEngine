@@ -1,9 +1,9 @@
 #include <string>
 #include <iostream>
 #include <SDL3/SDL_vulkan.h>
-#include "engine/lodosImages.h"
-#include "engine/lodosEngine.h"
-#include "engine/lodosShaders.h"
+#include "engine/render/lodosImages.h"
+#include "engine/core/lodosEngine.h"
+#include "engine/render/lodosShaders.h"
 
 bool LodosEngine::init() {
     //SDL WINDOW
