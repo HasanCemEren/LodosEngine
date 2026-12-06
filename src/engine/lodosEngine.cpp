@@ -152,7 +152,7 @@ bool LodosEngine::init() {
     std::cout << "Command pool created." << std::endl;
 
     //PER-FRAME RESOURCES
-    //-> CREATE INFO STRUCTS (reused for every frame)
+    //--> CREATE INFO STRUCTS (reused for every frame)
     VkCommandBufferAllocateInfo commandbufferinfo{};
         commandbufferinfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
         commandbufferinfo.commandPool = vulkancommandpool;
@@ -177,7 +177,7 @@ bool LodosEngine::init() {
         deletionqueue.push([this, semaphore]() { vkDestroySemaphore(vulkandevice, semaphore, nullptr); });
     }
 
-    //-> COMMAND BUFFER, FENCE, IMAGE AVAILABLE SEMAPHORE (one set per frame in flight)
+    //--> COMMAND BUFFER, FENCE, IMAGE AVAILABLE SEMAPHORE (one set per frame in flight)
     for(FrameData& frame : frames) {
         auto framecommandbufferresult = vkAllocateCommandBuffers(vulkandevice, &commandbufferinfo, &frame.commandbuffer);
         if(framecommandbufferresult != VK_SUCCESS) {
