@@ -40,4 +40,6 @@ private:
     std::vector<VkSemaphore> renderfinishedsemaphores;
     std::array<FrameData, FRAMES_IN_FLIGHT> frames;
     uint32_t framenumber = 0;
+    VkShaderModule vertexshadermodule = VK_NULL_HANDLE;
+    VkShaderModule fragmentshadermodule = VK_NULL_HANDLE;
 };

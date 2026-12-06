@@ -1,7 +1,9 @@
-#include "engine/lodosEngine.h"
+#include <string>
 #include <iostream>
 #include <SDL3/SDL_vulkan.h>
 #include "engine/lodosImages.h"
+#include "engine/lodosEngine.h"
+#include "engine/lodosShaders.h"
 
 bool LodosEngine::init() {
     //SDL WINDOW
@@ -203,6 +205,25 @@ bool LodosEngine::init() {
         deletionqueue.push([this, createdsemaphore]() { vkDestroySemaphore(vulkandevice, createdsemaphore, nullptr); });
     }
     std::cout << "Frame resources created: " << FRAMES_IN_FLIGHT << " frames in flight." << std::endl;
+    //->Load Shaders
+    //-->Vertex Shader
+    std::string shaderdirectory = SHADERDIRECTORY;
+    auto vertexshadermoduleresult = loadShaderModule(vulkandevice, shaderdirectory + "/lodosTriangle.vert.spv", vertexshadermodule);
+    if(!vertexshadermoduleresult) {
+        std::cerr << "Failed to load vertex shader module." << std::endl;
+        deletionqueue.flush();
+        return false;
+    }
+    deletionqueue.push([this]() { vkDestroyShaderModule(vulkandevice, vertexshadermodule, nullptr); });
+    //-->Fragment Shader
+    auto fragmentshadermoduleresult = loadShaderModule(vulkandevice, shaderdirectory + "/lodosTriangle.frag.spv", fragmentshadermodule);
+    if(!fragmentshadermoduleresult) {
+        std::cerr << "Failed to load fragment shader module." << std::endl;
+        deletionqueue.flush();
+        return false;
+    }
+    deletionqueue.push([this]() { vkDestroyShaderModule(vulkandevice, fragmentshadermodule, nullptr); });
+    std::cout << "Shader modules created." << std::endl;
     return true;
 }
 
