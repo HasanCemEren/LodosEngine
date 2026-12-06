@@ -42,4 +42,5 @@ private:
     uint32_t framenumber = 0;
     VkShaderModule vertexshadermodule = VK_NULL_HANDLE;
     VkShaderModule fragmentshadermodule = VK_NULL_HANDLE;
+    VkPipelineLayout pipelinelayout = VK_NULL_HANDLE;
 };

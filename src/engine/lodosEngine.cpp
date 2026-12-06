@@ -224,6 +224,17 @@ bool LodosEngine::init() {
     }
     deletionqueue.push([this]() { vkDestroyShaderModule(vulkandevice, fragmentshadermodule, nullptr); });
     std::cout << "Shader modules created." << std::endl;
+    //Pipeline Layout
+    VkPipelineLayoutCreateInfo pipelinelayoutinfo = {};
+        pipelinelayoutinfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
+    VkResult pipelinelayoutresult = vkCreatePipelineLayout(vulkandevice, &pipelinelayoutinfo, nullptr, &pipelinelayout);
+    if(pipelinelayoutresult != VK_SUCCESS) {
+        std::cerr << "Failed to create pipeline layout: " << pipelinelayoutresult << std::endl;
+        deletionqueue.flush();
+        return false;        
+    }
+    deletionqueue.push([this]() { vkDestroyPipelineLayout(vulkandevice, pipelinelayout, nullptr); });
+    std::cout << "Pipeline layout created." << std::endl;
     return true;
 }
 
