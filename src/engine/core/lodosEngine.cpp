@@ -37,12 +37,19 @@ bool LodosEngine::run() {
         int width = 0;
         int height = 0;
         if(!window.getPixelSize(width, height)) return false;
+        if(width == 0 || height == 0) {
+            SDL_Delay(10);
+            continue;
+        }
         VkExtent2D swapchainextent = swapchain.getExtent();
         if(swapchainextent.width != static_cast<uint32_t>(width) || swapchainextent.height != static_cast<uint32_t>(height)) {
             if(!recreateSwapchain(static_cast<uint32_t>(width), static_cast<uint32_t>(height))) return false;
         }
-        if(!renderer.drawFrame(context, swapchain)) {
+        FrameResult drawframeresult = renderer.drawFrame(context, swapchain);
+        if(drawframeresult == FrameResult::FAILED) {
             return false;
+        } else if(drawframeresult == FrameResult::OUT_OF_DATE) {
+            if(!recreateSwapchain(static_cast<uint32_t>(width), static_cast<uint32_t>(height))) return false;
         }
     }
     return true;

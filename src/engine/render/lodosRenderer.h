@@ -6,6 +6,8 @@
 #include "engine/render/lodosContext.h"
 #include "engine/render/lodosSwapchain.h"
 
+enum class FrameResult { SUCCESS, OUT_OF_DATE, FAILED };
+
 struct FrameData {
     VkCommandBuffer commandbuffer = VK_NULL_HANDLE;
     VkFence fence = VK_NULL_HANDLE;
@@ -15,7 +17,7 @@ struct FrameData {
 class LodosRenderer {
 public:
     bool init(const LodosContext& context, const LodosSwapchain& swapchain);
-    bool drawFrame(const LodosContext& context, const LodosSwapchain& swapchain);
+    FrameResult drawFrame(const LodosContext& context, const LodosSwapchain& swapchain);
     void cleanup();
 
 private:

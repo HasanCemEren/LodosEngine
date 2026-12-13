@@ -167,7 +167,7 @@ bool LodosRenderer::init(const LodosContext& context, const LodosSwapchain& swap
     return true;
 }
 
-bool LodosRenderer::drawFrame(const LodosContext& context, const LodosSwapchain& swapchain) {
+FrameResult LodosRenderer::drawFrame(const LodosContext& context, const LodosSwapchain& swapchain) {
     VkQueue vulkangraphicsqueue = context.getGraphicsQueue();
     VkSwapchainKHR vulkanswapchain = swapchain.getSwapchain();
     VkExtent2D swapchainextent = swapchain.getExtent();
@@ -176,9 +176,12 @@ bool LodosRenderer::drawFrame(const LodosContext& context, const LodosSwapchain&
     FrameData& currentframe = frames[framenumber % FRAMES_IN_FLIGHT];
     vkWaitForFences(vulkandevice, 1, &currentframe.fence, VK_TRUE, UINT64_MAX);
     acquireimageresult = vkAcquireNextImageKHR(vulkandevice, vulkanswapchain, UINT64_MAX, currentframe.imageavailablesemaphore, VK_NULL_HANDLE, &imageindex);
+    if(acquireimageresult == VK_ERROR_OUT_OF_DATE_KHR) {
+        return FrameResult::OUT_OF_DATE;
+    }
     if(acquireimageresult != VK_SUCCESS && acquireimageresult != VK_SUBOPTIMAL_KHR) {
         std::cerr << "Failed to acquire next image: " << acquireimageresult << std::endl;
-        return false;
+        return FrameResult::FAILED;
     }
     vkResetFences(vulkandevice, 1, &currentframe.fence);
     vkResetCommandBuffer(currentframe.commandbuffer, 0);
@@ -229,7 +232,7 @@ bool LodosRenderer::drawFrame(const LodosContext& context, const LodosSwapchain&
     auto endcommandbufferresult = vkEndCommandBuffer(currentframe.commandbuffer);
     if(endcommandbufferresult != VK_SUCCESS) {
         std::cerr << "Failed to end command buffer: " << endcommandbufferresult << std::endl;
-        return false;
+        return FrameResult::FAILED;
     }
     //-->SUBMIT
     VkSemaphore renderfinishedsemaphore = swapchain.getRenderFinishedSemaphore(imageindex);
@@ -263,12 +266,16 @@ bool LodosRenderer::drawFrame(const LodosContext& context, const LodosSwapchain&
         presentinfo.pSwapchains = &vulkanswapchain;
         presentinfo.pImageIndices = &imageindex;
     auto queuepresentresult = vkQueuePresentKHR(vulkangraphicsqueue, &presentinfo);
+    if(queuepresentresult == VK_ERROR_OUT_OF_DATE_KHR || queuepresentresult == VK_SUBOPTIMAL_KHR) {
+        framenumber++;
+        return FrameResult::OUT_OF_DATE;
+    }
     if(queuepresentresult != VK_SUCCESS && queuepresentresult != VK_SUBOPTIMAL_KHR) {
         std::cerr << "Failed to present queue: " << queuepresentresult << std::endl;
-        return false;
+        return FrameResult::FAILED;
     }
     framenumber++;
-    return true;
+    return FrameResult::SUCCESS;
 }
 
 void LodosRenderer::cleanup() {
