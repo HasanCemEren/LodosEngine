@@ -9,7 +9,7 @@ bool LodosWindow::init(const char* title, uint32_t width, uint32_t height) {
         return false;
     }
     deletionqueue.push([]() { SDL_Quit(); });
-    window = SDL_CreateWindow(title, width, height, SDL_WINDOW_VULKAN);
+    window = SDL_CreateWindow(title, width, height, SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE);
     if(window == nullptr) {
         std::cerr << "Window can't be created: " << SDL_GetError() << std::endl;
         deletionqueue.flush();
@@ -39,4 +39,8 @@ bool LodosWindow::isCloseRequested() const {
 
 SDL_Window* LodosWindow::getHandle() const {
     return window;
+}
+
+bool LodosWindow::getPixelSize(int& width, int& height) const {
+    return SDL_GetWindowSizeInPixels(getHandle(), &width, &height);
 }

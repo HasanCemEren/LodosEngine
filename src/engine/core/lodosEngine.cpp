@@ -6,12 +6,19 @@ bool LodosEngine::init() {
         return false;
     }
     deletionqueue.push([this]() { window.cleanup(); });
+    int windowwidth = 0;
+    int windowheight = 0;
+    if(!window.getPixelSize(windowwidth, windowheight)) {
+        std::cerr << "Pixel size error: " << SDL_GetError()  << std::endl;
+        deletionqueue.flush();
+        return false;
+    }
     if(!context.init(window)) {
         deletionqueue.flush();
         return false;
     }
     deletionqueue.push([this]() { context.cleanup(); });
-    if(!swapchain.init(context, SCREEN_WIDTH, SCREEN_HEIGHT)) {
+    if(!swapchain.init(context, static_cast<uint32_t>(windowwidth), static_cast<uint32_t>(windowheight))) {
         deletionqueue.flush();
         return false;
     }

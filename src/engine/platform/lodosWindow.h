@@ -10,6 +10,7 @@ public:
     void pollEvents();
     bool isCloseRequested() const;
     SDL_Window* getHandle() const;
+    bool getPixelSize(int& width, int& height) const;
 
 private:
     DeletionQueue deletionqueue;

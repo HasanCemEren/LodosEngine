@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <iostream>
 #include "engine/core/lodosDeletionQueue.h"
 #include "engine/platform/lodosWindow.h"
 #include "engine/render/lodosContext.h"
