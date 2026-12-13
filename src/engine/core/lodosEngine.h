@@ -17,6 +17,8 @@ private:
     static constexpr uint32_t SCREEN_WIDTH = 800;
     static constexpr uint32_t SCREEN_HEIGHT = 600;
 
+    bool recreateSwapchain(uint32_t width, uint32_t height);
+
     DeletionQueue deletionqueue;
     LodosWindow window;
     LodosContext context;

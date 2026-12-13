@@ -34,6 +34,13 @@ bool LodosEngine::init() {
 bool LodosEngine::run() {
     while(!window.isCloseRequested()) {
         window.pollEvents();
+        int width = 0;
+        int height = 0;
+        if(!window.getPixelSize(width, height)) return false;
+        VkExtent2D swapchainextent = swapchain.getExtent();
+        if(swapchainextent.width != static_cast<uint32_t>(width) || swapchainextent.height != static_cast<uint32_t>(height)) {
+            if(!recreateSwapchain(static_cast<uint32_t>(width), static_cast<uint32_t>(height))) return false;
+        }
         if(!renderer.drawFrame(context, swapchain)) {
             return false;
         }
@@ -44,4 +51,11 @@ bool LodosEngine::run() {
 void LodosEngine::cleanup() {
     vkDeviceWaitIdle(context.getDevice());
     deletionqueue.flush();
+}
+
+bool LodosEngine::recreateSwapchain(uint32_t width, uint32_t height) {
+    if(vkDeviceWaitIdle(context.getDevice()) != VK_SUCCESS)  return false;
+    swapchain.cleanup();
+    if(!swapchain.init(context, width, height)) return false;
+    return true;
 }
